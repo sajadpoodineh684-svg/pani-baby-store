@@ -1,0 +1,11 @@
+const $=s=>document.querySelector(s);let products=[],cart={};
+const fa=n=>Number(n).toLocaleString("fa-IR");
+async function load(){try{const r=await fetch("/api/products");products=await r.json();render(products)}catch{$("#products").innerHTML="<p>اتصال به سرور برقرار نشد.</p>"}}
+function render(list){$("#products").innerHTML=list.map(p=>`<article class="card"><div class="photo">${p.image?`<img src="${escapeHtml(p.image)}" alt="" style="max-width:100%;max-height:100%">`:"👚🧸"}</div><div class="info"><h3>${escapeHtml(p.name)}</h3><p>${escapeHtml(p.description||p.category)}</p><p class="price">${fa(p.price)} تومان</p><small>موجودی: ${fa(p.stock)}</small><button onclick="add(${p.id})">افزودن به سبد</button></div></article>`).join("")||"<p>محصولی پیدا نشد.</p>"}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+window.add=id=>{cart[id]=(cart[id]||0)+1;$("#count").textContent=fa(Object.values(cart).reduce((a,b)=>a+b,0));};
+$("#search").addEventListener("input",e=>render(products.filter(p=>(p.name+" "+p.category+" "+p.description).includes(e.target.value.trim()))));
+function showCart(){let rows=Object.entries(cart).map(([id,q])=>{let p=products.find(x=>x.id==id);return p?`<div class="basketline">${escapeHtml(p.name)} × ${fa(q)} <b>${fa(p.price*q)} تومان</b></div>`:""}).join("");$("#basket").innerHTML=rows||"سبد خرید خالی است";$("#modal").classList.remove("hidden")}
+$("#cartBtn").onclick=showCart;$("#close").onclick=()=>$("#modal").classList.add("hidden");
+$("#checkout").onsubmit=async e=>{e.preventDefault();if(!Object.keys(cart).length){$("#msg").textContent="سبد خرید خالی است";return}let f=new FormData(e.target),payload={customer:f.get("customer"),phone:f.get("phone"),address:f.get("address"),items:Object.entries(cart).map(([id,qty])=>({id:Number(id),qty}))};try{let r=await fetch("/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload}),d=await r.json();$("#msg").textContent=r.ok?`سفارش شماره ${fa(d.orderId)} ثبت شد. پرداخت اینترنتی هنوز فعال نشده است.`:(d.error||"خطا در ثبت سفارش");if(r.ok){cart={};$("#count").textContent="۰";load()}}catch{$("#msg").textContent="خطا در اتصال به سرور"}};
+load();
